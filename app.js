@@ -72,6 +72,8 @@ if (!D.audioSeed && Array.isArray(BASE.audio)) {
   for (const b of BASE.audio) if (!have.has(b.t)) audio.push({ ...b });
   D.audioSeed = 1;
 }
+const PERSIAN = ["spring","summer","autumn","winter"];            // next year is shown in Persian-year order
+const persianView = arr => [...PERSIAN.flatMap(s => arr.filter(b => b.s === s)), ...arr.filter(b => !PERSIAN.includes(b.s))];
 const listOf = id => id === "reserve" ? reserve : id === "history" ? past : id === "audio" ? audio : plan[id];
 
 // reading order: now-autumn, winter, spring, summer, then autumn of next year
@@ -150,8 +152,9 @@ function renderList(id) {
   let html = "", i = 0;
   if (id === "reserve" || id === "history") {
     let last = "";
-    listOf(id).forEach((b, k) => {
-      if (b.s !== last) { html += `<div class="group">${FA_NAME[b.s]}</div>`; last = b.s; }
+    const cnt = {}; if (id === "reserve") for (const b of reserve) cnt[b.s] = (cnt[b.s] || 0) + 1;
+    (id === "reserve" ? persianView(reserve) : past).forEach((b, k) => {
+      if (b.s !== last) { html += `<div class="group">${FA_NAME[b.s]}${id === "reserve" ? `<span class="gc">${fa(cnt[b.s])}</span>` : ""}</div>`; last = b.s; }
       html += cardHTML(b, k, b.u ? "" : "");
     });
   } else {
@@ -632,7 +635,8 @@ const renumber = () => $("list").querySelectorAll(".card").forEach((c, i) => { c
         }
       }
     }
-    if (!flagged && titles.every((t, i) => t === arr[i].t)) return;
+    const shown = id === "reserve" ? persianView(arr) : arr;
+    if (!flagged && titles.every((t, i) => t === shown[i].t)) return;
     arr.splice(0, arr.length, ...titles.map(t => by.get(t)));
     persistLib();
     if (flagged) { renderList(id); renderRing(id); } else renumber();
@@ -668,7 +672,7 @@ const renumber = () => $("list").querySelectorAll(".card").forEach((c, i) => { c
     if (k < 0) return;
     const book = arr.splice(k, 1)[0];
     if (SEASON_IDS.includes(id)) SEASON_OF.delete(t);
-    card.remove(); tidy(); renumber(); persistLib(); renderRing(id); renderTotals();
+    card.remove(); tidy(); renumber(); persistLib(); if (id === "reserve") renderList(id); renderRing(id); renderTotals();
     last = { id, k, book };
     toast.innerHTML = '<span></span><button type="button">برگردون</button>';
     toast.firstChild.textContent = "«" + t + "» حذف شد";
@@ -681,23 +685,36 @@ const renumber = () => $("list").querySelectorAll(".card").forEach((c, i) => { c
   };
   const moveTo = (t, from, to) => {
     const src = arrOf(from), k = src.findIndex(b => b.t === t);
-    if (k < 0 || from === to) return;
-    const book = src.splice(k, 1)[0];
-    if (from === "reserve") delete book.s; else SEASON_OF.delete(t);
-    delete book.later; delete book.y;
+    if (k < 0) return;
+    if (from === "reserve") {                       // inside next year: only change which season it belongs to
+      const b = src[k];
+      if (b.s === to) return;
+      src.splice(k, 1); b.s = to;
+      let at = reserve.length;
+      for (let i = reserve.length - 1; i >= 0; i--) if (reserve[i].s === to) { at = i + 1; break; }
+      reserve.splice(at, 0, b);
+      persistLib(); renderList(from); renderRing(from); renderTotals();
+      note("«" + t + "» رفت به سال دوم، " + BY[to].fa);
+      return;
+    }
+    if (from === to) return;
+    const book = src.splice(k, 1)[0], wasY = !!book.y;
+    SEASON_OF.delete(t);
+    delete book.later;
     if (to === "reserve") {
+      delete book.y;
       book.s = from;
       let at = reserve.length;
       for (let i = reserve.length - 1; i >= 0; i--) if (reserve[i].s === from) { at = i + 1; break; }
       reserve.splice(at, 0, book);
     } else {
       const dst = plan[to];
-      if (to === "autumn") { let at = dst.findIndex(b => b.later); if (at < 0) at = dst.length; dst.splice(at, 0, book); }
-      else dst.push(book);
+      if (wasY) dst.push(book);                      // year-2 books stay year-2 books
+      else { let at = dst.findIndex(b => b.y || b.later); if (at < 0) at = dst.length; dst.splice(at, 0, book); }
       SEASON_OF.set(t, to);
     }
     persistLib(); renderList(from); renderRing(from); renderTotals();
-    note("«" + t + "» رفت به " + BY[to].fa);
+    note("«" + t + "» رفت به " + (to === "reserve" ? "سال دوم، " : "") + BY[to === "reserve" ? from : to].fa);
   };
   $("list").addEventListener("click", e => {
     const mv = e.target.closest(".mv"), chip = e.target.closest(".pick button");
@@ -708,7 +725,8 @@ const renumber = () => $("list").querySelectorAll(".card").forEach((c, i) => { c
     if (had) return;
     const d = document.createElement("div");
     d.className = "pick";
-    d.innerHTML = SEASONS.filter(x => x.id !== current && x.id !== "history" && x.id !== "audio").map(x => '<button type="button" data-to="' + x.id + '">' + x.fa + '</button>').join("");
+    const here = current === "reserve" ? (reserve.find(b => b.t === card.dataset.t) || {}).s : current;
+    d.innerHTML = (current === "reserve" ? PERSIAN.map(x => BY[x]) : SEASONS).filter(x => x.id !== here && x.id !== "history" && x.id !== "audio").map(x => '<button type="button" data-to="' + x.id + '">' + x.fa + '</button>').join("");
     card.appendChild(d);
   });
   toast.addEventListener("click", e => {
