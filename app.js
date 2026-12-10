@@ -103,13 +103,26 @@ let current = null;
 const $ = id => document.getElementById(id);
 
 /* ───────── ui ───────── */
+/* the season you are in (first season with an unread book) is always the first, right-most tab; finished seasons move to the end of the four */
+const CYCLE = ["autumn", "winter", "spring", "summer"];
+function tabOrder() {
+  const nxt = order.find(b => !read.has(b.t));
+  const i = Math.max(0, CYCLE.indexOf(nxt && SEASON_OF.get(nxt.t)));
+  return [...CYCLE.slice(i), ...CYCLE.slice(0, i), "reserve", "audio", "history"];
+}
+let tabSig = "";
 function buildTabs() {
+  const sig = tabOrder().join();
+  if (sig === tabSig) return;
+  tabSig = sig; ids = sig.split(",");
   const t = $("tabs");
   t.innerHTML = "";
-  for (const s of SEASONS) {
+  for (const id of ids) {
+    const s = BY[id];
     const b = document.createElement("button");
     b.className = "tab"; b.type = "button"; b.role = "tab"; b.dataset.id = s.id;
     b.textContent = s.fa;
+    b.setAttribute("aria-selected", s.id === current);
     b.addEventListener("click", () => go(s.id));
     t.appendChild(b);
   }
@@ -192,6 +205,7 @@ function renderTotals() {
     btn.innerHTML = `<i></i><span>برنامه‌ی این لیست تموم شد. پایین صفحه خروجی بگیر و لیست جدید بساز.</span>`;
     btn.onclick = () => $("export").scrollIntoView({ behavior:"smooth", block:"center" });
   }
+  buildTabs();
 }
 
 function focusBook(title) {
@@ -261,7 +275,7 @@ $("reset").addEventListener("click", e => {
 });
 
 /* navigation: keys, swipe, hash */
-const ids = SEASONS.map(s => s.id);
+let ids = SEASONS.map(s => s.id);
 document.addEventListener("keydown", e => {
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
   const i = ids.indexOf(current), d = e.key === "ArrowLeft" ? 1 : -1; // RTL: left = forward
