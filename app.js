@@ -700,6 +700,17 @@ const renumber = () => $("list").querySelectorAll(".card").forEach((c, i) => { c
   const moveTo = (t, from, to) => {
     const src = arrOf(from), k = src.findIndex(b => b.t === t);
     if (k < 0) return;
+    if (from === "reserve" && to.startsWith("now:")) {   // next year -> this year, as a normal book of that season
+      const dest = to.slice(4), book = src.splice(k, 1)[0];
+      delete book.s; delete book.y; delete book.later;
+      const dst = plan[dest];
+      let at = dst.findIndex(b => b.y || b.later); if (at < 0) at = dst.length;
+      dst.splice(at, 0, book);
+      SEASON_OF.set(t, dest);
+      persistLib(); renderList(from); renderRing(from); renderTotals();
+      note("«" + t + "» رفت به امسال، " + BY[dest].fa);
+      return;
+    }
     if (from === "reserve") {                       // inside next year: only change which season it belongs to
       const b = src[k];
       if (b.s === to) return;
@@ -740,7 +751,13 @@ const renumber = () => $("list").querySelectorAll(".card").forEach((c, i) => { c
     const d = document.createElement("div");
     d.className = "pick";
     const here = current === "reserve" ? (reserve.find(b => b.t === card.dataset.t) || {}).s : current;
-    d.innerHTML = (current === "reserve" ? PERSIAN.map(x => BY[x]) : SEASONS).filter(x => x.id !== here && x.id !== "history" && x.id !== "audio").map(x => '<button type="button" data-to="' + x.id + '">' + x.fa + '</button>').join("");
+    const chipsOf = (arr, pre) => arr.map(x => '<button type="button" data-to="' + pre + x.id + '">' + x.fa + '</button>').join("");
+    if (current === "reserve") {
+      d.innerHTML = '<span class="pl">سال دوم:</span>' + chipsOf(PERSIAN.map(x => BY[x]).filter(x => x.id !== here), "") +
+        '<span class="pl">امسال:</span>' + chipsOf(["autumn", "winter", "spring", "summer"].map(x => BY[x]), "now:");
+    } else {
+      d.innerHTML = chipsOf(SEASONS.filter(x => x.id !== here && x.id !== "history" && x.id !== "audio"), "");
+    }
     card.appendChild(d);
   });
   toast.addEventListener("click", e => {

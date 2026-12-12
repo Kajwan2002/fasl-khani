@@ -241,6 +241,7 @@ body.sorting{cursor:grabbing}
 body.editing .card .del,body.editing .card .mv{display:block}
 body.editing .card{padding-inline-end:100px}
 .card .pick{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding-top:8px}
+.card .pick .pl{flex:0 0 100%;font-size:.72rem;opacity:.7;padding-top:2px}
 .card .pick button{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--pill);color:var(--ink);font-size:.8rem;cursor:pointer}
 body.editing .card .num{visibility:hidden}
 .top{gap:10px}
