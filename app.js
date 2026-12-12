@@ -290,10 +290,17 @@ document.addEventListener("touchend", e => {
   const n = i + d; if (n >= 0 && n < ids.length) go(ids[n]);
 }, { passive:true });
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (BY[h] && h !== current) go(h, false); });
+let pmQ = null, pmBusy = false;
 document.addEventListener("pointermove", e => {
-  const s = document.body.style;
-  s.setProperty("--px", ((e.clientX / innerWidth) * 2 - 1).toFixed(3));
-  s.setProperty("--py", ((e.clientY / innerHeight) * 2 - 1).toFixed(3));
+  pmQ = e;
+  if (pmBusy) return;
+  pmBusy = true;
+  requestAnimationFrame(() => {
+    pmBusy = false;
+    const s = document.querySelector(".world").style;
+    s.setProperty("--px", ((pmQ.clientX / innerWidth) * 2 - 1).toFixed(3));
+    s.setProperty("--py", ((pmQ.clientY / innerHeight) * 2 - 1).toFixed(3));
+  });
 }, { passive:true });
 
 /* ───────── scenery (generated svg) ───────── */
@@ -472,7 +479,7 @@ const Fx = (() => {
     ctx.clearRect(0, 0, w, h);
     layers = layers.filter(l => !(l.fading && l.alpha <= .01));
     for (const L of layers) {
-      L.alpha += L.fading ? -.018 : .014;
+      L.alpha += L.fading ? -.06 : .05;
       L.alpha = Math.max(0, Math.min(1, L.alpha));
       if (!reduce) step(L);
       draw(L, L.alpha);
