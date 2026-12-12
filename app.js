@@ -155,6 +155,7 @@ function cardHTML(b, i, extra = "") {
       <div class="meta">${b.y ? '<span class="y2">سال ۲</span>' : ""}${genre}${drops(b.w)}${note}${extra}</div>
     </div>
     <span class="num">${fa(i + 1)}</span>
+    <button class="more" type="button" aria-label="ویرایش: ${esc(b.t)}">⋯</button>
     <button class="mv" type="button" aria-label="انتقال به فصل دیگه: ${esc(b.t)}">⇄</button>
     <button class="del" type="button" aria-label="حذف: ${esc(b.t)}">✕</button>
   </article>`;
@@ -226,6 +227,7 @@ function go(id, push = true) {
   const vis = id === "history" ? "reserve" : id;
   document.body.dataset.season = vis; document.body.classList.toggle("view-history", id === "history"); document.body.classList.toggle("view-audio", id === "audio");
   document.querySelector('meta[name="theme-color"]').content = THEME[vis];
+  document.documentElement.style.backgroundColor = THEME[vis]; document.body.style.backgroundColor = THEME[vis];
   document.querySelectorAll(".tab").forEach(t => {
     const on = t.dataset.id === id;
     t.setAttribute("aria-selected", on);
@@ -479,7 +481,7 @@ const Fx = (() => {
     ctx.clearRect(0, 0, w, h);
     layers = layers.filter(l => !(l.fading && l.alpha <= .01));
     for (const L of layers) {
-      L.alpha += L.fading ? -.06 : .05;
+      L.alpha += L.fading ? -.018 : .014;
       L.alpha = Math.max(0, Math.min(1, L.alpha));
       if (!reduce) step(L);
       draw(L, L.alpha);
@@ -587,7 +589,7 @@ const renumber = () => $("list").querySelectorAll(".card").forEach((c, i) => { c
   const crossable = n => isCard(n) || (n && n.classList && n.classList.contains("divider"));
   const pt = e => (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
   function begin(e, touch) {
-    if (st || e.target.closest(".chk, .del, .mv, .pick")) return;
+    if (st || e.target.closest(".chk, .del, .mv, .pick, .more")) return;
     const card = e.target.closest(".card");
     if (!card || (!touch && e.button !== 0)) return;
     const p = pt(e);
@@ -749,6 +751,13 @@ const renumber = () => $("list").querySelectorAll(".card").forEach((c, i) => { c
     note("«" + t + "» رفت به " + (to === "reserve" ? "سال دوم، " : "") + BY[to === "reserve" ? from : to].fa);
   };
   $("list").addEventListener("click", e => {
+    const more = e.target.closest(".more");
+    if (more) {
+      const card = more.closest(".card"), on = !card.classList.contains("ed");
+      $("list").querySelectorAll(".card.ed").forEach(c => { c.classList.remove("ed"); c.querySelectorAll(".pick").forEach(x => x.remove()); const m = c.querySelector(".more"); if (m) m.textContent = "⋯"; });
+      if (on) { card.classList.add("ed"); more.textContent = "✓"; }
+      return;
+    }
     const mv = e.target.closest(".mv"), chip = e.target.closest(".pick button");
     if (chip) { const card = chip.closest(".card"); moveTo(card.dataset.t, current, chip.dataset.to); return; }
     if (!mv) return;
